@@ -1,5 +1,12 @@
 package net.vailoces.customHUD;
 
+import com.google.common.eventbus.Subscribe;
+import net.minecraft.resources.ResourceLocation;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
@@ -39,8 +46,28 @@ public class CustomHUD   {
     // Directly reference a slf4j logger
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    // The constructor for the mod class is the first code that is run when your mod is loaded.
-    // FML will recognize some parameter types like IEventBus or ModContainer and pass them in automatically.
+    @EventBusSubscriber(modid = "customhud", value = Dist.CLIENT)
+    public class HpDisableEvent {
+        @SubscribeEvent
+        public static void disableHP(RenderGuiLayerEvent.Pre e) {
+            if (e.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
+                e.setCanceled(true);
+            }
+        }
+    }
+
+    //@EventBusSubscriber(modid = "customhud", bus = EventBusSubscriber.Bus.Mod, value = Dist.CLIENT)
+    public class ClientSetup {
+        @SubscribeEvent
+        public static void registerLayers(RegisterGuiLayersEvent event) {
+            event.registerAbove(
+                    VanillaGuiLayers.PLAYER_HEALTH,
+                    ResourceLocation.fromNamespaceAndPath("mymod", "custom_health"),
+                    new CustomHealthLayer()
+            );
+        }
+    }
+
     public CustomHUD(IEventBus modEventBus, ModContainer modContainer) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
