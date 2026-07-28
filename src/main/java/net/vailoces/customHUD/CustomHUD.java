@@ -1,12 +1,23 @@
 package net.vailoces.customHUD;
 
 import com.google.common.eventbus.Subscribe;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
@@ -48,23 +59,54 @@ public class CustomHUD   {
 
     @EventBusSubscriber(modid = "customhud", value = Dist.CLIENT)
     public class HpDisableEvent {
-        @SubscribeEvent
-        public static void disableHP(RenderGuiLayerEvent.Pre e) {
-            if (e.getName().equals(VanillaGuiLayers.PLAYER_HEALTH)) {
-                e.setCanceled(true);
-            }
-        }
-    }
+        private static final int BAR_WIDTH  = 120;
+        private static final int BAR_HEIGHT = 8;
+        private static final ResourceLocation frame = ResourceLocation.fromNamespaceAndPath("customhud", "gui/container/full_hp_bar.png");
 
-    //@EventBusSubscriber(modid = "customhud", bus = EventBusSubscriber.Bus.Mod, value = Dist.CLIENT)
-    public class ClientSetup {
+        private static final int COL_BG     = 0xFF3B3B3B;
+        private static final int COL_TEXT   = 0xFFFFFFFF;
+
+        private static final int healthColor = 0xFFF44336;
+
         @SubscribeEvent
-        public static void registerLayers(RegisterGuiLayersEvent event) {
-            event.registerAbove(
-                    VanillaGuiLayers.PLAYER_HEALTH,
-                    ResourceLocation.fromNamespaceAndPath("mymod", "custom_health"),
-                    new CustomHealthLayer()
-            );
+        public static void registerLayers(RegisterGuiLayersEvent e) {
+            e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
+
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (player == null || mc.options.hideGui) return;
+                if (!mc.gameMode.canHurtPlayer()) return;
+
+                float health    = player.getHealth();
+                float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
+                float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);
+
+                // Position: where the vanilla hearts used to sit (left of center, above hotbar)
+                int x = 10;
+                int y = 10;
+
+                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, frame, x, y, 0f, 0f, 128, 16, 128, 16);
+
+                // Track (empty background)
+                guiGraphics.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, COL_BG);
+                // Filled portion, colored by how much health remains
+                int fillW = Math.round(BAR_WIDTH * ratio);
+                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT, healthColor);
+
+                float scale = 0.6f;
+                String label = (int) Math.ceil(health) + " / " + (int) maxHealth;
+                float textW = mc.font.width(label) * scale;
+                float textH = 7f * scale;
+                float textX = x + (BAR_WIDTH - textW) / 2f;
+                float textY = y + (BAR_HEIGHT - textH) / 2f;
+
+                Matrix3x2fStack pose = guiGraphics.pose();
+                pose.pushMatrix();
+                pose.translate(textX, textY); // move origin to where text should start
+                pose.scale(scale, scale);     // shrink everything drawn after this
+                guiGraphics.drawString(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
+                pose.popMatrix();             // undo, so nothing else is affected
+            });
         }
     }
 
