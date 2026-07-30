@@ -1,39 +1,29 @@
 package net.vailoces.customHUD;
 
-import com.google.common.eventbus.Subscribe;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodData;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.ReadOnlyScoreInfo;
+import net.minecraft.world.scores.ScoreHolder;
+import net.minecraft.world.scores.Scoreboard;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.GuiLayer;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.common.extensions.IAttributeExtension;
 import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
 
 import com.mojang.logging.LogUtils;
 
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.food.FoodProperties;
-import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTab;
-import net.minecraft.world.item.CreativeModeTabs;
-import net.minecraft.world.item.Item;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -43,10 +33,6 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CustomHUD.MODID)
@@ -58,47 +44,102 @@ public class CustomHUD   {
     public static final Logger LOGGER = LogUtils.getLogger();
 
     @EventBusSubscriber(modid = "customhud", value = Dist.CLIENT)
-    public class HpDisableEvent {
-        private static final int BAR_WIDTH  = 120;
-        private static final int BAR_HEIGHT = 8;
-        private static final ResourceLocation frame = ResourceLocation.fromNamespaceAndPath("customhud", "gui/container/full_hp_bar.png");
+    public class GUIDisableEvent {
+        Minecraft mc = Minecraft.getInstance();
 
-        private static final int COL_BG     = 0xFF3B3B3B;
+        private static final int BAR_WIDTH_HP = 220;
+        private static final int BAR_HEIGHT_HP = 20;
+        private static final ResourceLocation frame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/full_hp_bar.png");
+        private static final ResourceLocation absorptionFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/absorption.png");
+
+        private static final int BAR_WIDTH_FL = 208;
+        private static final int BAR_HEIGHT_FL = 4;
+
+
+        private static final ResourceLocation sanityFrame1 = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_1.png");
+
+        private static final int BAR_WIDTH_ARMOR = 12;
+        private static final int BAR_HEIGHT_ARMOR = 110;
+        private static final ResourceLocation armorFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/armor_bar.png");
+
+        private static final int COL_BG     = 0xFF70583C;
         private static final int COL_TEXT   = 0xFFFFFFFF;
 
-        private static final int healthColor = 0xFFF44336;
+        private static final int healthColor = 0xFFC41700;
+        private static final int hungerColor = 0xFFFF7900;
+        private static final int armorColor = 0xFFA8A8A8;
+        private static final int armorToughnessColor = 0xFFA5C2C3;
 
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
-            e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
+            e.registerAboveAll(
+                    ResourceLocation.fromNamespaceAndPath("customhud", "sanity_layer"), (
+                            (guiGraphics, deltaTracker) -> {
+                                Minecraft mc = Minecraft.getInstance();
+                                Player player = mc.player;
+                                if (player == null || mc.options.hideGui) return;
+                                if (!mc.gameMode.canHurtPlayer()) return;
 
+                                int frame_x = 50;
+                                int frame_y = 50;
+                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrame1, frame_x, frame_y,
+                                        0f, 0f, 217, 202, 217, 202);
+                            })
+            );
+
+            e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
                 if (player == null || mc.options.hideGui) return;
                 if (!mc.gameMode.canHurtPlayer()) return;
 
                 float health    = player.getHealth();
+                float absorption    = player.getAbsorptionAmount();
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
                 float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);
 
                 // Position: where the vanilla hearts used to sit (left of center, above hotbar)
-                int x = 10;
-                int y = 10;
-
-                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, frame, x, y, 0f, 0f, 128, 16, 128, 16);
+                int x = 54;
+                int y = 20;
+                int frame_x = 52;
+                int frame_y = 10;
 
                 // Track (empty background)
-                guiGraphics.fill(x, y, x + BAR_WIDTH, y + BAR_HEIGHT, COL_BG);
+                guiGraphics.fill(x, y, x + BAR_WIDTH_HP, y + BAR_HEIGHT_HP, COL_BG);
                 // Filled portion, colored by how much health remains
-                int fillW = Math.round(BAR_WIDTH * ratio);
-                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT, healthColor);
+                int fillW = Math.round(BAR_WIDTH_HP * ratio);
+                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_HP, healthColor);
 
-                float scale = 0.6f;
+                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, frame, frame_x, frame_y,
+                        0f, 0f, 222, 33, 222, 33);
+
+                if (absorption > 0) {
+                    int frame_absorption_x = 272;
+                    int frame_absorption_y = 6;
+                    guiGraphics.blit(RenderPipelines.GUI_TEXTURED, absorptionFrame, frame_absorption_x, frame_absorption_y,
+                            0f, 0f, 48, 48, 48, 48);
+
+                    float scale = 1f;
+                    String label = String.valueOf(absorption);
+                    float textW = mc.font.width(label) * scale;
+                    float textH = 7f * scale;
+                    float textX = frame_absorption_x + (48 - textW) / 2f;
+                    float textY = frame_absorption_y + (48 - textH) / 2f;
+
+                    Matrix3x2fStack pose = guiGraphics.pose();
+                    pose.pushMatrix();
+                    pose.translate(textX, textY);
+                    pose.scale(scale, scale);
+                    guiGraphics.drawString(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
+                    pose.popMatrix();
+                }
+
+                float scale = 1f;
                 String label = (int) Math.ceil(health) + " / " + (int) maxHealth;
                 float textW = mc.font.width(label) * scale;
                 float textH = 7f * scale;
-                float textX = x + (BAR_WIDTH - textW) / 2f;
-                float textY = y + (BAR_HEIGHT - textH) / 2f;
+                float textX = x + (BAR_WIDTH_HP - textW) / 2f;
+                float textY = y + (BAR_HEIGHT_HP - textH) / 2f;
 
                 Matrix3x2fStack pose = guiGraphics.pose();
                 pose.pushMatrix();
@@ -107,7 +148,76 @@ public class CustomHUD   {
                 guiGraphics.drawString(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
                 pose.popMatrix();             // undo, so nothing else is affected
             });
+
+            e.replaceLayer(VanillaGuiLayers.FOOD_LEVEL, ((guiGraphics, deltaTracker) -> {
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (player == null || mc.options.hideGui) return;
+                if (!mc.gameMode.canHurtPlayer()) return;
+
+                FoodData food = player.getFoodData();
+                float ratio = Mth.clamp(food.getFoodLevel() / 20f, 0f, 1f);
+                float saturationRatio = Mth.clamp(food.getSaturationLevel() / 20f, 0f, 1f);
+
+                int x = 60;
+                int y = 46;
+
+                guiGraphics.fill(x, y, x + BAR_WIDTH_FL, y + BAR_HEIGHT_FL, COL_BG);
+
+                int fillW = Math.round(BAR_WIDTH_FL * ratio);
+                int satW = Math.round(BAR_WIDTH_FL * saturationRatio);
+
+                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_FL, hungerColor);
+                guiGraphics.fill(x, y, x + satW, y + BAR_HEIGHT_FL, 0xFFFFD700);
+            }));
+
+            e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (player == null || mc.options.hideGui) return;
+                if (!mc.gameMode.canHurtPlayer()) return;
+
+                int armor = player.getArmorValue();
+                double armorToughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+                float armorRatio = Mth.clamp(armor / 30f, 0f, 1f);
+                float armorToughnessRatio = Mth.clamp((float)armorToughness / 20f, 0f, 1f);
+
+                int armor_positionX = guiGraphics.guiWidth() - 16;
+                int armor_positionY = guiGraphics.guiHeight() - 36;
+                int armorToughness_positionX = guiGraphics.guiWidth() - 40;
+                int armorToughness_positionY = guiGraphics.guiHeight() - 36;
+
+                int armorY = Math.round(BAR_HEIGHT_ARMOR * armorRatio);
+                int armorToughnessY = Math.round(BAR_HEIGHT_ARMOR * armorToughnessRatio);
+
+                guiGraphics.fill(armor_positionX, armor_positionY, armor_positionX - BAR_WIDTH_ARMOR, armor_positionY - BAR_HEIGHT_ARMOR, COL_BG);
+                guiGraphics.fill(armor_positionX, armor_positionY, armor_positionX - BAR_WIDTH_ARMOR, armor_positionY - armorY, armorColor);
+                guiGraphics.fill(armorToughness_positionX, armorToughness_positionY, armorToughness_positionX - BAR_WIDTH_ARMOR, armorToughness_positionY - BAR_HEIGHT_ARMOR, COL_BG);
+                guiGraphics.fill(armorToughness_positionX, armorToughness_positionY, armorToughness_positionX - BAR_WIDTH_ARMOR, armorToughness_positionY - armorToughnessY, armorToughnessColor);
+
+                int frame_x = guiGraphics.guiWidth() - 54;
+                int frame_y = guiGraphics.guiHeight() - 150;
+
+                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, armorFrame, frame_x, frame_y,
+                        0f, 0f, 42, 118, 42, 118);
+                }));
+
+
+            }
+        public static String getScoreString(String objName, ScoreHolder holder) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return "";
+
+            Scoreboard scoreboard = mc.level.getScoreboard();
+            Objective obj = scoreboard.getObjective(objName);
+            if (obj == null) return "";
+
+            ReadOnlyScoreInfo info = scoreboard.getPlayerScoreInfo(holder, obj);
+            if (info == null) return "";
+            return Integer.toString(info.value());
         }
+
+        String sanity = getScoreString("sanity", mc.player);
     }
 
     public CustomHUD(IEventBus modEventBus, ModContainer modContainer) {
