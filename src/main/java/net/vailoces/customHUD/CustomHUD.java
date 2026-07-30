@@ -55,7 +55,6 @@ public class CustomHUD   {
         private static final int BAR_WIDTH_FL = 208;
         private static final int BAR_HEIGHT_FL = 4;
 
-
         private static final ResourceLocation sanityFrame1 = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_1.png");
 
         private static final int BAR_WIDTH_ARMOR = 12;
@@ -69,6 +68,21 @@ public class CustomHUD   {
         private static final int hungerColor = 0xFFFF7900;
         private static final int armorColor = 0xFFA8A8A8;
         private static final int armorToughnessColor = 0xFFA5C2C3;
+
+        public static String getScoreString(String objName, ScoreHolder holder) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.level == null) return "";
+
+            Scoreboard scoreboard = mc.level.getScoreboard();
+            Objective obj = scoreboard.getObjective(objName);
+            if (obj == null) return "";
+
+            ReadOnlyScoreInfo info = scoreboard.getPlayerScoreInfo(holder, obj);
+            if (info == null) return "";
+            return Integer.toString(info.value());
+        }
+
+        String sanity = getScoreString("sanity", mc.player);
 
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
@@ -204,20 +218,6 @@ public class CustomHUD   {
 
 
             }
-        public static String getScoreString(String objName, ScoreHolder holder) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null) return "";
-
-            Scoreboard scoreboard = mc.level.getScoreboard();
-            Objective obj = scoreboard.getObjective(objName);
-            if (obj == null) return "";
-
-            ReadOnlyScoreInfo info = scoreboard.getPlayerScoreInfo(holder, obj);
-            if (info == null) return "";
-            return Integer.toString(info.value());
-        }
-
-        String sanity = getScoreString("sanity", mc.player);
     }
 
     public CustomHUD(IEventBus modEventBus, ModContainer modContainer) {
