@@ -83,6 +83,9 @@ public class CustomHUD   {
         }
 
         String sanity = getScoreString("sanity", mc.player);
+        String shin = getScoreString("shin", mc.player);
+        String mang = getScoreString("mang", mc.player);
+        String ahn = getScoreString("ahn", mc.player);
 
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
@@ -94,10 +97,10 @@ public class CustomHUD   {
                                 if (player == null || mc.options.hideGui) return;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int frame_x = 50;
-                                int frame_y = 50;
+                                int frame_x = 3;
+                                int frame_y = 5;
                                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrame1, frame_x, frame_y,
-                                        0f, 0f, 217, 202, 217, 202);
+                                        0f, 0f, 48, 48, 48, 48);
                             })
             );
 
