@@ -1,0 +1,2 @@
+// Server -> Client packet carrying the player's current data score.
+// Sent per-player from PlayerTickEvent.Post so the client always has an up-to-date value without needing the "sanity" objective on a display slot.

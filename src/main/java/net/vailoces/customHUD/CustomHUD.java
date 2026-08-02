@@ -1,12 +1,10 @@
 package net.vailoces.customHUD;
 
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -18,7 +16,6 @@ import net.neoforged.api.distmarker.Dist;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-import net.neoforged.neoforge.common.extensions.IAttributeExtension;
 import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
 
@@ -33,6 +30,15 @@ import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.event.server.ServerStartingEvent;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
+
+import net.vailoces.customHUD.ClientDataStore.ClientSanityStore;
+import net.vailoces.customHUD.Payload.SanityPayload;
+
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CustomHUD.MODID)
@@ -45,17 +51,33 @@ public class CustomHUD   {
 
     @EventBusSubscriber(modid = "customhud", value = Dist.CLIENT)
     public class GUIDisableEvent {
+
+        public static int getScoreInt(String objName, ScoreHolder holder, int fallback) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || holder == null) return fallback;
+
+        Scoreboard scoreboard = mc.level.getScoreboard();
+        Objective obj = scoreboard.getObjective(objName);
+        if (obj == null) return fallback;
+
+        ReadOnlyScoreInfo info = scoreboard.getPlayerScoreInfo(holder, obj);
+        if (info == null) return fallback;
+        return info.value();
+    }
+
         Minecraft mc = Minecraft.getInstance();
 
-        private static final int BAR_WIDTH_HP = 220;
+        private static final int BAR_WIDTH_HP = 228;
         private static final int BAR_HEIGHT_HP = 20;
         private static final ResourceLocation frame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/full_hp_bar.png");
         private static final ResourceLocation absorptionFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/absorption.png");
 
-        private static final int BAR_WIDTH_FL = 208;
-        private static final int BAR_HEIGHT_FL = 4;
+        private static final int BAR_WIDTH_FL = 214;
+        private static final int BAR_HEIGHT_FL = 6;
 
-        private static final ResourceLocation sanityFrame1 = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_1.png");
+        private static final ResourceLocation sanityFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame.png");
+        private static final ResourceLocation sanityFrameBg = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
+        private static final ResourceLocation sanityOrb = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
 
         private static final int BAR_WIDTH_ARMOR = 12;
         private static final int BAR_HEIGHT_ARMOR = 110;
@@ -68,24 +90,13 @@ public class CustomHUD   {
         private static final int hungerColor = 0xFFFF7900;
         private static final int armorColor = 0xFFA8A8A8;
         private static final int armorToughnessColor = 0xFFA5C2C3;
+        private static final int sanityHighColor = 0xFF1073DB;
+        private static final int sanityNeutralColor = 0xFF7A7A78;
+        private static final int sanityLowColor  = 0xFFD43922;
 
-        public static String getScoreString(String objName, ScoreHolder holder) {
-            Minecraft mc = Minecraft.getInstance();
-            if (mc.level == null) return "";
-
-            Scoreboard scoreboard = mc.level.getScoreboard();
-            Objective obj = scoreboard.getObjective(objName);
-            if (obj == null) return "";
-
-            ReadOnlyScoreInfo info = scoreboard.getPlayerScoreInfo(holder, obj);
-            if (info == null) return "";
-            return Integer.toString(info.value());
-        }
-
-        String sanity = getScoreString("sanity", mc.player);
-        String shin = getScoreString("shin", mc.player);
-        String mang = getScoreString("mang", mc.player);
-        String ahn = getScoreString("ahn", mc.player);
+        /* String shin = getScoreInt("shin", mc.player);
+        String mang = getScoreInt("mang", mc.player);
+        String ahn = getScoreInt("ahn", mc.player); */
 
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
@@ -97,12 +108,33 @@ public class CustomHUD   {
                                 if (player == null || mc.options.hideGui) return;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int frame_x = 3;
-                                int frame_y = 5;
-                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrame1, frame_x, frame_y,
+                                int sanity = ClientSanityStore.get();
+                                int sanityOrbColor;
+                                if (sanity <= 0) {
+                                    float t = Mth.clamp((sanity + 45f) / 45f, 0f, 1f);   // -45 -> 0, 0 -> 1
+                                    sanityOrbColor = ARGB.lerp(t, sanityLowColor, sanityNeutralColor);
+                                } else {
+                                    float t = Mth.clamp(sanity / 45f, 0f, 1f);           // 0 -> 0, 45 -> 1
+                                    sanityOrbColor = ARGB.lerp(t, sanityNeutralColor, sanityHighColor);
+                                }
+
+                                int frame_x = 3, frame_y = 8;
+                                int frame_x_orb = 8, frame_y_orb = 12;
+
+                                // Frame Background
+                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrameBg, frame_x, frame_y,
                                         0f, 0f, 48, 48, 48, 48);
+
+                                // Frame
+                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrame, frame_x, frame_y,
+                                        0f, 0f, 48, 48, 48, 48);
+
+                                // Sanity Orb
+                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityOrb, frame_x_orb, frame_y_orb,
+                                        0f, 0f, 38, 38, 38, 38, sanityOrbColor);
+
                             })
-            );
+                    );
 
             e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -113,25 +145,34 @@ public class CustomHUD   {
                 float health    = player.getHealth();
                 float absorption    = player.getAbsorptionAmount();
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
-                float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);
+
+
+                float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);FoodData food = player.getFoodData();
+                float foodRatio = Mth.clamp(food.getFoodLevel() / 20f, 0f, 1f);
+                float satRatio  = Mth.clamp(food.getSaturationLevel() / 20f, 0f, 1f);
+                int fillW = Math.round(BAR_WIDTH_HP * ratio);
 
                 // Position: where the vanilla hearts used to sit (left of center, above hotbar)
                 int x = 54;
                 int y = 20;
+                int hx = 61;
+                int hy = 44;
                 int frame_x = 52;
                 int frame_y = 10;
 
                 // Track (empty background)
                 guiGraphics.fill(x, y, x + BAR_WIDTH_HP, y + BAR_HEIGHT_HP, COL_BG);
-                // Filled portion, colored by how much health remains
-                int fillW = Math.round(BAR_WIDTH_HP * ratio);
                 guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_HP, healthColor);
 
+                guiGraphics.fill(hx, hy, hx + BAR_WIDTH_FL, hy + BAR_HEIGHT_FL, COL_BG);
+                guiGraphics.fill(hx, hy, hx + Math.round(BAR_WIDTH_FL * foodRatio), hy + BAR_HEIGHT_FL, hungerColor);
+                guiGraphics.fill(hx, hy, hx + Math.round(BAR_WIDTH_FL * satRatio),  hy + BAR_HEIGHT_FL, 0xFFFFD700);
+
                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, frame, frame_x, frame_y,
-                        0f, 0f, 222, 33, 222, 33);
+                        0f, 0f, 232, 43, 232, 43);
 
                 if (absorption > 0) {
-                    int frame_absorption_x = 272;
+                    int frame_absorption_x = 286;
                     int frame_absorption_y = 6;
                     guiGraphics.blit(RenderPipelines.GUI_TEXTURED, absorptionFrame, frame_absorption_x, frame_absorption_y,
                             0f, 0f, 48, 48, 48, 48);
@@ -154,7 +195,7 @@ public class CustomHUD   {
                 float scale = 1f;
                 String label = (int) Math.ceil(health) + " / " + (int) maxHealth;
                 float textW = mc.font.width(label) * scale;
-                float textH = 7f * scale;
+                float textH = 8f * scale;
                 float textX = x + (BAR_WIDTH_HP - textW) / 2f;
                 float textY = y + (BAR_HEIGHT_HP - textH) / 2f;
 
@@ -166,27 +207,7 @@ public class CustomHUD   {
                 pose.popMatrix();             // undo, so nothing else is affected
             });
 
-            e.replaceLayer(VanillaGuiLayers.FOOD_LEVEL, ((guiGraphics, deltaTracker) -> {
-                Minecraft mc = Minecraft.getInstance();
-                Player player = mc.player;
-                if (player == null || mc.options.hideGui) return;
-                if (!mc.gameMode.canHurtPlayer()) return;
-
-                FoodData food = player.getFoodData();
-                float ratio = Mth.clamp(food.getFoodLevel() / 20f, 0f, 1f);
-                float saturationRatio = Mth.clamp(food.getSaturationLevel() / 20f, 0f, 1f);
-
-                int x = 60;
-                int y = 46;
-
-                guiGraphics.fill(x, y, x + BAR_WIDTH_FL, y + BAR_HEIGHT_FL, COL_BG);
-
-                int fillW = Math.round(BAR_WIDTH_FL * ratio);
-                int satW = Math.round(BAR_WIDTH_FL * saturationRatio);
-
-                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_FL, hungerColor);
-                guiGraphics.fill(x, y, x + satW, y + BAR_HEIGHT_FL, 0xFFFFD700);
-            }));
+            e.replaceLayer(VanillaGuiLayers.FOOD_LEVEL, ((guiGraphics, deltaTracker) -> {}));
 
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
@@ -223,6 +244,35 @@ public class CustomHUD   {
             }
     }
 
+    // This is what makes the value reach the client without depending on display-slot sync.
+    @SubscribeEvent
+    public void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer sp)) return;
+        if (sp.tickCount % 5 != 0) return;
+        Scoreboard sb = sp.getScoreboard();
+        Objective obj = sb.getObjective("sanity");
+        int value;
+        if (obj == null) {
+            value = Integer.MAX_VALUE;
+        } else {
+            ReadOnlyScoreInfo info = sb.getPlayerScoreInfo(sp, obj);
+            value = (info == null) ? Integer.MAX_VALUE : info.value();
+        }
+        PacketDistributor.sendToPlayer(sp, new SanityPayload(value));
+    }
+
+    // Runs on the MOD event bus during setup. Registers the SanityPayload for S->C traffic.
+    // The client handler pushes the received value into ClientSanityStore, which the HUD reads.
+    private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
+        PayloadRegistrar registrar = event.registrar(MODID).versioned("1.0");
+        registrar.playToClient(
+                SanityPayload.TYPE,
+                SanityPayload.STREAM_CODEC,
+                (payload, context) -> ClientSanityStore.set(payload.sanity())
+        );
+    }
+
+
     public CustomHUD(IEventBus modEventBus, ModContainer modContainer) {
         // Register the commonSetup method for modloading
         modEventBus.addListener(this::commonSetup);
@@ -234,6 +284,7 @@ public class CustomHUD   {
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
+        modEventBus.addListener(this::onRegisterPayloads);
 
         // Register our mod's ModConfigSpec so that FML can create and load the config file for us
         modContainer.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
