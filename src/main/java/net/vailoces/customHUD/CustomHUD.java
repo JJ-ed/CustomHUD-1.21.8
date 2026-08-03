@@ -120,6 +120,7 @@ public class CustomHUD   {
 
                                 int frame_x = 3, frame_y = 8;
                                 int frame_x_orb = 8, frame_y_orb = 12;
+                                float scale = 1.6f;
 
                                 // Frame Background
                                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityFrameBg, frame_x, frame_y,
@@ -132,6 +133,19 @@ public class CustomHUD   {
                                 // Sanity Orb
                                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, sanityOrb, frame_x_orb, frame_y_orb,
                                         0f, 0f, 38, 38, 38, 38, sanityOrbColor);
+
+                                String sanityLabel = String.valueOf(sanity);
+                                float textW = mc.font.width(sanityLabel) * scale;
+                                float textH = 7f * scale;
+                                float textX = frame_x_orb + (39 - textW) / 2f;
+                                float textY = frame_y_orb + (39 - textH) / 2f;
+
+                                Matrix3x2fStack pose = guiGraphics.pose();
+                                pose.pushMatrix();
+                                pose.translate(textX, textY);
+                                pose.scale(scale, scale);
+                                guiGraphics.drawString(mc.font, sanityLabel, 0, 0, COL_TEXT, false); // draw at the translated origin
+                                pose.popMatrix();
 
                             })
                     );
