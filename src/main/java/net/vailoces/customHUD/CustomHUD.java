@@ -36,9 +36,6 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-import net.vailoces.customHUD.ClientDataStore.ClientSanityStore;
-import net.vailoces.customHUD.Payload.SanityPayload;
-
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CustomHUD.MODID)
@@ -79,6 +76,9 @@ public class CustomHUD   {
         private static final ResourceLocation sanityFrameBg = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
         private static final ResourceLocation sanityOrb = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
 
+        private static final ResourceLocation mangIcon = ResourceLocation.fromNamespaceAndPath("customhud","textures/gui/status/mang.png");
+        private static final ResourceLocation shinIcon = ResourceLocation.fromNamespaceAndPath("customhud","textures/gui/status/shin.png");
+
         private static final int BAR_WIDTH_ARMOR = 12;
         private static final int BAR_HEIGHT_ARMOR = 110;
         private static final ResourceLocation armorFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/armor_bar.png");
@@ -94,12 +94,10 @@ public class CustomHUD   {
         private static final int sanityNeutralColor = 0xFF7A7A78;
         private static final int sanityLowColor  = 0xFFD43922;
 
-        /* String shin = getScoreInt("shin", mc.player);
-        String mang = getScoreInt("mang", mc.player);
-        String ahn = getScoreInt("ahn", mc.player); */
-
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
+
+            // Sanity GUI
             e.registerAboveAll(
                     ResourceLocation.fromNamespaceAndPath("customhud", "sanity_layer"), (
                             (guiGraphics, deltaTracker) -> {
@@ -108,7 +106,7 @@ public class CustomHUD   {
                                 if (player == null || mc.options.hideGui) return;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int sanity = ClientSanityStore.get();
+                                int sanity = ClientDataStore.getCurrentSanity();
                                 int sanityOrbColor;
                                 if (sanity <= 0) {
                                     float t = Mth.clamp((sanity + 45f) / 45f, 0f, 1f);   // -45 -> 0, 0 -> 1
@@ -262,7 +260,7 @@ public class CustomHUD   {
     @SubscribeEvent
     public void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
-        if (sp.tickCount % 5 != 0) return;
+        if (sp.tickCount % 5 != 0) return; // for every 5 ticks it reads whatever data score from the server-side scoreboard and pushes it on the client.
         Scoreboard sb = sp.getScoreboard();
         Objective obj = sb.getObjective("sanity");
         int value;
@@ -272,7 +270,7 @@ public class CustomHUD   {
             ReadOnlyScoreInfo info = sb.getPlayerScoreInfo(sp, obj);
             value = (info == null) ? Integer.MAX_VALUE : info.value();
         }
-        PacketDistributor.sendToPlayer(sp, new SanityPayload(value));
+        PacketDistributor.sendToPlayer(sp, new DataPayload(value));
     }
 
     // Runs on the MOD event bus during setup. Registers the SanityPayload for S->C traffic.
@@ -280,9 +278,9 @@ public class CustomHUD   {
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(MODID).versioned("1.0");
         registrar.playToClient(
-                SanityPayload.TYPE,
-                SanityPayload.STREAM_CODEC,
-                (payload, context) -> ClientSanityStore.set(payload.sanity())
+                DataPayload.TYPE,
+                DataPayload.STREAM_CODEC,
+                (payload, context) -> ClientDataStore.set(payload.sanity())
         );
     }
 
