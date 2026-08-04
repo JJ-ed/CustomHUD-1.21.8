@@ -8,21 +8,19 @@ import net.minecraft.resources.ResourceLocation;
 
 // Server -> Client packet carrying the player's current data score.
 // Sent per-player from PlayerTickEvent.Post so the client always has an up-to-date value without needing the "sanity" objective on a display slot.
-public record DataPayload(int sanity) implements CustomPacketPayload {
-
-    public static final Type<DataPayload> TYPE = new Type<>(
+public record sanityPayload(int sanity) implements CustomPacketPayload {
+    public static final Type<sanityPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath("customhud", "sanity")
-
-
     );
 
-    public static final StreamCodec<ByteBuf, DataPayload> STREAM_CODEC =
+    public static final StreamCodec<ByteBuf, sanityPayload> STREAM_CODEC =
             StreamCodec.composite(
-                    ByteBufCodecs.INT, DataPayload::sanity,
-                    DataPayload::new
+                    ByteBufCodecs.INT, sanityPayload::sanity,
+                    sanityPayload::new
             );
     @Override
     public Type<? extends CustomPacketPayload> type() {
         return TYPE;
     }
 }
+

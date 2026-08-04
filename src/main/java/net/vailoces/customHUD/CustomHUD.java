@@ -270,7 +270,7 @@ public class CustomHUD   {
             ReadOnlyScoreInfo info = sb.getPlayerScoreInfo(sp, obj);
             value = (info == null) ? Integer.MAX_VALUE : info.value();
         }
-        PacketDistributor.sendToPlayer(sp, new DataPayload(value));
+        PacketDistributor.sendToPlayer(sp, new sanityPayload(value));
     }
 
     // Runs on the MOD event bus during setup. Registers the SanityPayload for S->C traffic.
@@ -278,8 +278,13 @@ public class CustomHUD   {
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(MODID).versioned("1.0");
         registrar.playToClient(
-                DataPayload.TYPE,
-                DataPayload.STREAM_CODEC,
+                sanityPayload.TYPE,
+                sanityPayload.STREAM_CODEC,
+                (payload, context) -> ClientDataStore.set(payload.sanity())
+        );
+        registrar.playToClient(
+                sanityPayload.TYPE,
+                sanityPayload.STREAM_CODEC,
                 (payload, context) -> ClientDataStore.set(payload.sanity())
         );
     }
