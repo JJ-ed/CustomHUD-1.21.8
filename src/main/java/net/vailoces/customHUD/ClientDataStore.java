@@ -21,6 +21,4 @@ public final class ClientDataStore {
     public static int getCurrentMang() {
         return currentMang;
     }
-
-
 }

@@ -148,6 +148,8 @@ public class CustomHUD   {
                             })
                     );
 
+
+            // Player Hp GUI
             e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
@@ -221,6 +223,22 @@ public class CustomHUD   {
 
             e.replaceLayer(VanillaGuiLayers.FOOD_LEVEL, ((guiGraphics, deltaTracker) -> {}));
 
+            e.registerAboveAll(
+                    ResourceLocation.fromNamespaceAndPath("customhud", "status_gui"), (
+                            ((guiGraphics, deltaTracker) -> {
+                                Minecraft mc = Minecraft.getInstance();
+                                Player player = mc.player;
+                                if (player == null || mc.options.hideGui) return;
+                                if (!mc.gameMode.canHurtPlayer()) return;
+
+                                int shin = ClientDataStore.getCurrentShin();
+                                int mang = ClientDataStore.getCurrentMang();
+
+
+                            })
+                    )
+            );
+
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
@@ -230,7 +248,7 @@ public class CustomHUD   {
                 int armor = player.getArmorValue();
                 double armorToughness = player.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
                 float armorRatio = Mth.clamp(armor / 30f, 0f, 1f);
-                float armorToughnessRatio = Mth.clamp((float)armorToughness / 20f, 0f, 1f);
+                float armorToughnessRatio = Mth.clamp((int)armorToughness / 20f, 0f, 1f);
 
                 int armor_positionX = guiGraphics.guiWidth() - 16;
                 int armor_positionY = guiGraphics.guiHeight() - 36;
@@ -273,19 +291,29 @@ public class CustomHUD   {
         PacketDistributor.sendToPlayer(sp, new sanityPayload(value));
     }
 
-    // Runs on the MOD event bus during setup. Registers the SanityPayload for S->C traffic.
+    // Runs on the MOD event bus during setup. Registers the payload for S->C traffic.
     // The client handler pushes the received value into ClientSanityStore, which the HUD reads.
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(MODID).versioned("1.0");
+        // Sanity
         registrar.playToClient(
                 sanityPayload.TYPE,
                 sanityPayload.STREAM_CODEC,
                 (payload, context) -> ClientDataStore.set(payload.sanity())
         );
+
+        // Shin
         registrar.playToClient(
-                sanityPayload.TYPE,
-                sanityPayload.STREAM_CODEC,
-                (payload, context) -> ClientDataStore.set(payload.sanity())
+                shinPayload.TYPE,
+                shinPayload.STREAM_CODEC,
+                (payload, context) -> ClientDataStore.set(payload.shin())
+        );
+
+        // Mang
+        registrar.playToClient(
+                mangPayload.TYPE,
+                mangPayload.STREAM_CODEC,
+                (payload, context) -> ClientDataStore.set(payload.mang())
         );
     }
 
