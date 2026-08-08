@@ -4,11 +4,11 @@ import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 public record mangPayload(int mang) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<mangPayload> TYPE = new CustomPacketPayload.Type<>(
-            ResourceLocation.fromNamespaceAndPath("customhud", "mang")
+            Identifier.fromNamespaceAndPath("customhud", "mang")
     );
 
     public static final StreamCodec<ByteBuf, mangPayload> STREAM_CODEC =

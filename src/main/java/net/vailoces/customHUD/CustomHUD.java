@@ -2,7 +2,7 @@ package net.vailoces.customHUD;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderPipelines;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -66,22 +66,22 @@ public class CustomHUD   {
 
         private static final int BAR_WIDTH_HP = 228;
         private static final int BAR_HEIGHT_HP = 20;
-        private static final ResourceLocation frame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/full_hp_bar.png");
-        private static final ResourceLocation absorptionFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/absorption.png");
+        private static final Identifier frame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/full_hp_bar.png");
+        private static final Identifier absorptionFrame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/absorption.png");
 
         private static final int BAR_WIDTH_FL = 214;
         private static final int BAR_HEIGHT_FL = 6;
 
-        private static final ResourceLocation sanityFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame.png");
-        private static final ResourceLocation sanityFrameBg = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
-        private static final ResourceLocation sanityOrb = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
+        private static final Identifier sanityFrame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame.png");
+        private static final Identifier sanityFrameBg = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
+        private static final Identifier sanityOrb = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
 
-        private static final ResourceLocation mangIcon = ResourceLocation.fromNamespaceAndPath("customhud","textures/gui/status/mang.png");
-        private static final ResourceLocation shinIcon = ResourceLocation.fromNamespaceAndPath("customhud","textures/gui/status/shin.png");
+        private static final Identifier mangIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/mang.png");
+        private static final Identifier shinIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/shin.png");
 
         private static final int BAR_WIDTH_ARMOR = 12;
         private static final int BAR_HEIGHT_ARMOR = 110;
-        private static final ResourceLocation armorFrame = ResourceLocation.fromNamespaceAndPath("customhud", "textures/gui/armor_bar.png");
+        private static final Identifier armorFrame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/armor_bar.png");
 
         private static final int COL_BG     = 0xFF70583C;
         private static final int COL_TEXT   = 0xFFFFFFFF;
@@ -99,21 +99,19 @@ public class CustomHUD   {
 
             // Sanity GUI
             e.registerAboveAll(
-                    ResourceLocation.fromNamespaceAndPath("customhud", "sanity_layer"), (
+                    Identifier.fromNamespaceAndPath("customhud", "sanity_layer"), (
                             (guiGraphics, deltaTracker) -> {
                                 Minecraft mc = Minecraft.getInstance();
-                                Player player = mc.player;
-                                if (player == null || mc.options.hideGui) return;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
                                 int sanity = ClientDataStore.getCurrentSanity();
                                 int sanityOrbColor;
                                 if (sanity <= 0) {
                                     float t = Mth.clamp((sanity + 45f) / 45f, 0f, 1f);   // -45 -> 0, 0 -> 1
-                                    sanityOrbColor = ARGB.lerp(t, sanityLowColor, sanityNeutralColor);
+                                    sanityOrbColor = ARGB.srgbLerp(t, sanityLowColor, sanityNeutralColor);
                                 } else {
                                     float t = Mth.clamp(sanity / 45f, 0f, 1f);           // 0 -> 0, 45 -> 1
-                                    sanityOrbColor = ARGB.lerp(t, sanityNeutralColor, sanityHighColor);
+                                    sanityOrbColor = ARGB.srgbLerp(t, sanityNeutralColor, sanityHighColor);
                                 }
 
                                 int frame_x = 3, frame_y = 8;
@@ -142,7 +140,7 @@ public class CustomHUD   {
                                 pose.pushMatrix();
                                 pose.translate(textX, textY);
                                 pose.scale(scale, scale);
-                                guiGraphics.drawString(mc.font, sanityLabel, 0, 0, COL_TEXT, false); // draw at the translated origin
+                                guiGraphics.text(mc.font, sanityLabel, 0, 0, COL_TEXT, false); // draw at the translated origin
                                 pose.popMatrix();
 
                             })
@@ -153,11 +151,10 @@ public class CustomHUD   {
             e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
-                if (player == null || mc.options.hideGui) return;
                 if (!mc.gameMode.canHurtPlayer()) return;
 
                 float health    = player.getHealth();
-                float absorption    = player.getAbsorptionAmount();
+                float    absorption    = player.getAbsorptionAmount();
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
 
 
@@ -202,7 +199,7 @@ public class CustomHUD   {
                     pose.pushMatrix();
                     pose.translate(textX, textY);
                     pose.scale(scale, scale);
-                    guiGraphics.drawString(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
+                    guiGraphics.text(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
                     pose.popMatrix();
                 }
 
@@ -217,18 +214,16 @@ public class CustomHUD   {
                 pose.pushMatrix();
                 pose.translate(textX, textY); // move origin to where text should start
                 pose.scale(scale, scale);     // shrink everything drawn after this
-                guiGraphics.drawString(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
+                guiGraphics.text(mc.font, label, 0, 0, COL_TEXT, true); // draw at the translated origin
                 pose.popMatrix();             // undo, so nothing else is affected
             });
 
             e.replaceLayer(VanillaGuiLayers.FOOD_LEVEL, ((guiGraphics, deltaTracker) -> {}));
 
             e.registerAboveAll(
-                    ResourceLocation.fromNamespaceAndPath("customhud", "status_gui"), (
+                    Identifier.fromNamespaceAndPath("customhud", "status_gui"), (
                             ((guiGraphics, deltaTracker) -> {
                                 Minecraft mc = Minecraft.getInstance();
-                                Player player = mc.player;
-                                if (player == null || mc.options.hideGui) return;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
                                 int shin = ClientDataStore.getCurrentShin();
@@ -242,7 +237,6 @@ public class CustomHUD   {
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
-                if (player == null || mc.options.hideGui) return;
                 if (!mc.gameMode.canHurtPlayer()) return;
 
                 int armor = player.getArmorValue();
@@ -279,7 +273,7 @@ public class CustomHUD   {
     public void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         if (sp.tickCount % 5 != 0) return; // for every 5 ticks it reads whatever data score from the server-side scoreboard and pushes it on the client.
-        Scoreboard sb = sp.getScoreboard();
+        Scoreboard sb = sp.level().getScoreboard();
         Objective obj = sb.getObjective("sanity");
         int value;
         if (obj == null) {
