@@ -1,24 +1,19 @@
 package net.vailoces.customHUD;
 
+import java.util.Map;
+
 public final class ClientDataStore {
     private ClientDataStore() {}
 
-    private static volatile int currentSanity, currentShin, currentMang = Integer.MAX_VALUE;
+    private static volatile Map<String, Integer> currentScore = Map.of();
 
-    public static void set(int value) {
-        currentSanity = value;
-        currentShin = value;
-        currentMang = value;
-    }
-    public static int getCurrentSanity() {
-        return currentSanity;
+    public static void set(Map<String, Integer> scoreboard_obj) {
+        currentScore = Map.copyOf(scoreboard_obj);
     }
 
-    public static int getCurrentShin() {
-        return currentShin;
+    public static int get(String name) {
+        Integer v = currentScore.get(name);
+        return v == null ? Integer.MAX_VALUE : v;
     }
 
-    public static int getCurrentMang() {
-        return currentMang;
-    }
 }

@@ -1,6 +1,7 @@
 package net.vailoces.customHUD;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
@@ -36,6 +37,12 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.IntPredicate;
+import java.util.function.IntSupplier;
+
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CustomHUD.MODID)
@@ -48,7 +55,6 @@ public class CustomHUD   {
 
     @EventBusSubscriber(modid = "customhud", value = Dist.CLIENT)
     public class GUIDisableEvent {
-
         public static int getScoreInt(String objName, ScoreHolder holder, int fallback) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || holder == null) return fallback;
@@ -62,7 +68,9 @@ public class CustomHUD   {
         return info.value();
     }
 
-        Minecraft mc = Minecraft.getInstance();
+        public static final List<String> SCOREBOARD_OBJECTIVES = List.of(
+                "sanity", "mang", "shin", "ahn", "panic"
+        );
 
         private static final int BAR_WIDTH_HP = 228;
         private static final int BAR_HEIGHT_HP = 20;
@@ -94,6 +102,30 @@ public class CustomHUD   {
         private static final int sanityNeutralColor = 0xFF7A7A78;
         private static final int sanityLowColor  = 0xFFD43922;
 
+        private record StatusEntry(Identifier icon, String obj, IntPredicate visibleWhen) {
+            StatusEntry (Identifier icon, String obj) {
+                this(icon, obj, count -> count != Integer.MAX_VALUE);
+            }
+        }
+
+        private static final List<StatusEntry> STATUS_ROW = List.of(
+                new StatusEntry(shinIcon, "shin", count -> count > 0),
+                 new StatusEntry(mangIcon, "mang", count -> count > 0)
+        );
+
+        private static void drawStatusIcon(
+                GuiGraphicsExtractor g, Minecraft mc, Identifier icon,
+                int x, int y, int size, int count) {
+            g.blit(RenderPipelines.GUI_TEXTURED, icon, x, y,
+                    0f, 0f, size, size, size, size);
+
+            String label = String.valueOf(count);
+            int textW = mc.font.width(label);
+            int textX = x + (size - textW) / 2;
+            int textY = y + size + 1;
+            g.text(mc.font, label, textX, textY, COL_TEXT, true);
+        }
+
         @SubscribeEvent
         public static void registerLayers(RegisterGuiLayersEvent e) {
 
@@ -104,7 +136,7 @@ public class CustomHUD   {
                                 Minecraft mc = Minecraft.getInstance();
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int sanity = ClientDataStore.getCurrentSanity();
+                                int sanity = ClientDataStore.get("sanity");
                                 int sanityOrbColor;
                                 if (sanity <= 0) {
                                     float t = Mth.clamp((sanity + 45f) / 45f, 0f, 1f);   // -45 -> 0, 0 -> 1
@@ -156,7 +188,6 @@ public class CustomHUD   {
                 float health    = player.getHealth();
                 float    absorption    = player.getAbsorptionAmount();
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
-
 
                 float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);FoodData food = player.getFoodData();
                 float foodRatio = Mth.clamp(food.getFoodLevel() / 20f, 0f, 1f);
@@ -224,11 +255,18 @@ public class CustomHUD   {
                     Identifier.fromNamespaceAndPath("customhud", "status_gui"), (
                             ((guiGraphics, deltaTracker) -> {
                                 Minecraft mc = Minecraft.getInstance();
+                                Player player = mc.player;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int shin = ClientDataStore.getCurrentShin();
-                                int mang = ClientDataStore.getCurrentMang();
-
+                                int rowX = 54, rowY = 54, iconSize = 32;
+                                int stride = iconSize + 8;
+                                for (int i = 0; i < STATUS_ROW.size(); i++) {
+                                    StatusEntry entry = STATUS_ROW.get(i);
+                                    int count = ClientDataStore.get(entry.obj());
+                                    if (!entry.visibleWhen().test(count)) continue;   // skip hidden entries entirely
+                                    drawStatusIcon(guiGraphics, mc, entry.icon(),
+                                            rowX + i * stride, rowY, iconSize, count);
+                                }
 
                             })
                     )
@@ -272,42 +310,29 @@ public class CustomHUD   {
     @SubscribeEvent
     public void onPlayerTick(PlayerTickEvent.Post event) {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
-        if (sp.tickCount % 5 != 0) return; // for every 5 ticks it reads whatever data score from the server-side scoreboard and pushes it on the client.
+        if (sp.tickCount % 2 != 0) return; // for every 2 ticks it reads whatever data score from the server-side scoreboard and pushes it on the client.
         Scoreboard sb = sp.level().getScoreboard();
-        Objective obj = sb.getObjective("sanity");
-        int value;
-        if (obj == null) {
-            value = Integer.MAX_VALUE;
-        } else {
+        Map<String, Integer> values = new HashMap<>(GUIDisableEvent.SCOREBOARD_OBJECTIVES.size());
+        for (String name : GUIDisableEvent.SCOREBOARD_OBJECTIVES) {
+            Objective obj = sb.getObjective(name);
+            if (obj == null) {
+                values.put(name, Integer.MAX_VALUE);
+                continue;
+            }
             ReadOnlyScoreInfo info = sb.getPlayerScoreInfo(sp, obj);
-            value = (info == null) ? Integer.MAX_VALUE : info.value();
+            values.put(name, info == null ? Integer.MAX_VALUE : info.value());
         }
-        PacketDistributor.sendToPlayer(sp, new sanityPayload(value));
+        PacketDistributor.sendToPlayer(sp, new DataPayload(values));
     }
 
     // Runs on the MOD event bus during setup. Registers the payload for S->C traffic.
     // The client handler pushes the received value into ClientSanityStore, which the HUD reads.
     private void onRegisterPayloads(RegisterPayloadHandlersEvent event) {
         PayloadRegistrar registrar = event.registrar(MODID).versioned("1.0");
-        // Sanity
         registrar.playToClient(
-                sanityPayload.TYPE,
-                sanityPayload.STREAM_CODEC,
-                (payload, context) -> ClientDataStore.set(payload.sanity())
-        );
-
-        // Shin
-        registrar.playToClient(
-                shinPayload.TYPE,
-                shinPayload.STREAM_CODEC,
-                (payload, context) -> ClientDataStore.set(payload.shin())
-        );
-
-        // Mang
-        registrar.playToClient(
-                mangPayload.TYPE,
-                mangPayload.STREAM_CODEC,
-                (payload, context) -> ClientDataStore.set(payload.mang())
+                DataPayload.TYPE,
+                DataPayload.STREAM_CODEC,
+                (payload, context) -> ClientDataStore.set(payload.values())
         );
     }
 
