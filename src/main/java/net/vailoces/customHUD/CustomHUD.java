@@ -84,8 +84,12 @@ public class CustomHUD   {
         private static final Identifier sanityFrameBg = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
         private static final Identifier sanityOrb = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
 
+        private static final Identifier ahnIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/ahn.png");
         private static final Identifier mangIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/mang.png");
         private static final Identifier shinIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/shin.png");
+        private static final Identifier middleAugmentActive = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/augmentation/skin/middle_augmentation_active.png");
+        private static final Identifier middleAugmentCoolDown = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/augmentation/skin/middle_augmentation_cooldown.png");
+
 
         private static final int BAR_WIDTH_ARMOR = 12;
         private static final int BAR_HEIGHT_ARMOR = 110;
@@ -110,7 +114,8 @@ public class CustomHUD   {
 
         private static final List<StatusEntry> STATUS_ROW = List.of(
                 new StatusEntry(shinIcon, "shin", count -> count > 0),
-                 new StatusEntry(mangIcon, "mang", count -> count > 0)
+                new StatusEntry(mangIcon, "mang", count -> count > 0)
+                //new StatusEntry()
         );
 
         private static void drawStatusIcon(
@@ -255,7 +260,6 @@ public class CustomHUD   {
                     Identifier.fromNamespaceAndPath("customhud", "status_gui"), (
                             ((guiGraphics, deltaTracker) -> {
                                 Minecraft mc = Minecraft.getInstance();
-                                Player player = mc.player;
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
                                 int rowX = 54, rowY = 54, iconSize = 32;
@@ -268,6 +272,32 @@ public class CustomHUD   {
                                             rowX + i * stride, rowY, iconSize, count);
                                 }
 
+                            })
+                    )
+            );
+            // Ahn GUI
+            e.registerAboveAll(
+                    Identifier.fromNamespaceAndPath("customhud", "ahn_amount"), (
+                            ((guiGraphics, deltaTracker) -> {
+                                Minecraft mc = Minecraft.getInstance();
+                                if (!mc.gameMode.canHurtPlayer()) return;
+
+                                int imgScale = 20;
+                                int PADDING = 2;
+                                int ahn_posX = guiGraphics.guiWidth() - 22;
+                                int ahn_posY = guiGraphics.guiHeight() - 24;
+
+                                String label = String.valueOf(ClientDataStore.get("ahn"));
+                                int textW = mc.font.width(label);
+                                int textH = mc.font.lineHeight; // 9 in vanilla, use this instead of hard-coded 8
+
+                                // Text sits to the LEFT of the icon, vertically centered against it.
+                                int textX = ahn_posX - PADDING - textW;
+                                int textY = ahn_posY + (imgScale - textH) / 2;
+                                guiGraphics.text(mc.font, label, textX, textY, COL_TEXT, true);
+
+                                guiGraphics.blit(RenderPipelines.GUI_TEXTURED, ahnIcon, ahn_posX, ahn_posY,
+                                        0f, 0f, imgScale, imgScale, imgScale, imgScale);
                             })
                     )
             );
