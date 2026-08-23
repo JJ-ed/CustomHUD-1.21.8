@@ -21,9 +21,7 @@ import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import org.joml.Matrix3x2fStack;
 import org.slf4j.Logger;
-
 import com.mojang.logging.LogUtils;
-
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.Mod;
@@ -38,14 +36,12 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
-
 import java.util.*;
 import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;
 import java.util.stream.Stream;
 
 
-// The value here should match an entry in the META-INF/neoforge.mods.toml file
 @Mod(CustomHUD.MODID)
 public class CustomHUD   {
     // Define mod id in a common place for everything to reference
@@ -104,7 +100,6 @@ public class CustomHUD   {
         private static final Identifier diceUpIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/dice_up.png");
         private static final Identifier diceDownIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/dice_down.png");
 
-
         private static final int BAR_WIDTH_ARMOR = 12;
         private static final int BAR_HEIGHT_ARMOR = 110;
         private static final Identifier armorFrame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/armor_bar.png");
@@ -113,6 +108,7 @@ public class CustomHUD   {
         private static final int COL_TEXT   = 0xFFFFFFFF;
 
         private static final int healthColor = 0xFFC41700;
+        private static int trail_hp_Color = 0xFFC44800;
         private static int hungerColor = 0xFFFF7900;
         private static final int armorColor = 0xFFA8A8A8;
         private static final int armorToughnessColor = 0xFFA5C2C3;
@@ -225,6 +221,7 @@ public class CustomHUD   {
 
                 float health    = player.getHealth();
                 float absorption = player.getAbsorptionAmount();
+                float trailHP  = dmgTrail.update(health, deltaTracker);
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
 
                 float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);FoodData food = player.getFoodData();
@@ -244,7 +241,12 @@ public class CustomHUD   {
                 int textColor = hasHunger ? 0xFF5E8C31 : hungerColor;
 
                 // Track (empty background)
+                int trail_width = Math.round(BAR_WIDTH_HP * (trailHP / maxHealth));
+                int current_hp_width = Math.round(BAR_WIDTH_HP * (health / maxHealth));
+
                 guiGraphics.fill(x, y, x + BAR_WIDTH_HP, y + BAR_HEIGHT_HP, COL_BG);
+                guiGraphics.fill(x, y, x + trail_width,y + BAR_HEIGHT_HP, trail_hp_Color);
+                guiGraphics.fill(x, y, x + current_hp_width,y + BAR_HEIGHT_HP, trail_hp_Color);
                 guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_HP, healthColor);
 
                 guiGraphics.fill(hx, hy, hx + BAR_WIDTH_FL, hy + BAR_HEIGHT_FL, COL_BG);
