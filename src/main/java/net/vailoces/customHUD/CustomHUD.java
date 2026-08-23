@@ -6,6 +6,8 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -37,11 +39,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 import java.util.function.IntPredicate;
 import java.util.function.IntSupplier;
+import java.util.stream.Stream;
 
 
 // The value here should match an entry in the META-INF/neoforge.mods.toml file
@@ -69,7 +70,9 @@ public class CustomHUD   {
     }
 
         public static final List<String> SCOREBOARD_OBJECTIVES = List.of(
-                "sanity", "mang", "shin", "ahn", "panic"
+                "sanity", "mang", "shin", "ahn", "panic",
+                // Status effects
+                "burn", "bleed", "sinking", "rupture", "tremor", "poise", "w_corp_charge", "dice_up", "dice_down"
         );
 
         private static final int BAR_WIDTH_HP = 228;
@@ -85,10 +88,21 @@ public class CustomHUD   {
         private static final Identifier sanityOrb = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
 
         private static final Identifier ahnIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/ahn.png");
-        private static final Identifier mangIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/mang.png");
-        private static final Identifier shinIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/shin.png");
-        private static final Identifier middleAugmentActive = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/augmentation/skin/middle_augmentation_active.png");
-        private static final Identifier middleAugmentCoolDown = Identifier.fromNamespaceAndPath("customhud","textures/gui/status/augmentation/skin/middle_augmentation_cooldown.png");
+        private static final Identifier mangIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/icons/mang.png");
+        private static final Identifier shinIcon = Identifier.fromNamespaceAndPath("customhud","textures/gui/icons/shin.png");
+        private static final Identifier middleAugmentActive = Identifier.fromNamespaceAndPath("customhud","textures/gui/icons/augmentation/skin/middle_augmentation_active.png");
+        private static final Identifier middleAugmentCoolDown = Identifier.fromNamespaceAndPath("customhud","textures/gui/icons/augmentation/skin/middle_augmentation_cooldown.png");
+
+        // Status Icons
+        private static final Identifier bleedIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/bleed.png");
+        private static final Identifier ruptureIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/rupture.png");
+        private static final Identifier burnIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/burn.png");
+        private static final Identifier tremorIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/tremor.png");
+        private static final Identifier poiseIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/poise.png");
+        private static final Identifier chargeIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/charge.png");
+        private static final Identifier sinkingIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/sinking.png");
+        private static final Identifier diceUpIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/dice_up.png");
+        private static final Identifier diceDownIcon = Identifier.fromNamespaceAndPath("customhud", "textures/gui/icons/status/dice_down.png");
 
 
         private static final int BAR_WIDTH_ARMOR = 12;
@@ -99,24 +113,43 @@ public class CustomHUD   {
         private static final int COL_TEXT   = 0xFFFFFFFF;
 
         private static final int healthColor = 0xFFC41700;
-        private static final int hungerColor = 0xFFFF7900;
+        private static int hungerColor = 0xFFFF7900;
         private static final int armorColor = 0xFFA8A8A8;
         private static final int armorToughnessColor = 0xFFA5C2C3;
         private static final int sanityHighColor = 0xFF1073DB;
         private static final int sanityNeutralColor = 0xFF7A7A78;
         private static final int sanityLowColor  = 0xFFD43922;
 
-        private record StatusEntry(Identifier icon, String obj, IntPredicate visibleWhen) {
-            StatusEntry (Identifier icon, String obj) {
-                this(icon, obj, count -> count != Integer.MAX_VALUE);
+        private record StatusEntry(Identifier icon, String obj, IntPredicate visibleWhen, boolean priority) {
+            private StatusEntry (Identifier icon, String obj) {
+                this(icon, obj, count -> count !=0 && count != Integer.MAX_VALUE, false);
+            }
+
+            private StatusEntry(Identifier icon, String objective, boolean priority) {
+                this(icon, objective, count -> count != 0 && count != Integer.MAX_VALUE, priority);
             }
         }
 
         private static final List<StatusEntry> STATUS_ROW = List.of(
-                new StatusEntry(shinIcon, "shin", count -> count > 0),
-                new StatusEntry(mangIcon, "mang", count -> count > 0)
-                //new StatusEntry()
+                new StatusEntry(shinIcon, "shin", count -> count > 0, true),
+                new StatusEntry(mangIcon, "mang", count -> count > 0, true),
+
+                new StatusEntry(bleedIcon,"bleed", count -> count > 0, false),
+                new StatusEntry(burnIcon,"burn", count -> count > 0, false),
+                new StatusEntry(ruptureIcon,"rupture", count -> count > 0, false),
+                new StatusEntry(sinkingIcon,"sinking", count -> count > 0, false),
+                new StatusEntry(poiseIcon,"poise", count -> count > 0, false),
+                new StatusEntry(tremorIcon,"tremor",count -> count > 0, false),
+                new StatusEntry(chargeIcon,"w_corp_charge", count -> count > 0, false),
+
+                // Buffs / Debuffs
+                new StatusEntry(diceUpIcon,"dice_up", count -> count > 0, false),
+                new StatusEntry(diceDownIcon,"dice_down", count -> count > 0, false)
         );
+
+        private static final LinkedHashSet<StatusEntry> renderOrder = new LinkedHashSet<>();
+        private static final LinkedHashSet<StatusEntry> priorityOrder = new LinkedHashSet<>();
+
 
         private static void drawStatusIcon(
                 GuiGraphicsExtractor g, Minecraft mc, Identifier icon,
@@ -184,19 +217,20 @@ public class CustomHUD   {
                     );
 
 
-            // Player Hp GUI
+            // Player Hp and FoodBar GUI
             e.replaceLayer(VanillaGuiLayers.PLAYER_HEALTH, (guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
                 if (!mc.gameMode.canHurtPlayer()) return;
 
                 float health    = player.getHealth();
-                float    absorption    = player.getAbsorptionAmount();
+                float absorption = player.getAbsorptionAmount();
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
 
                 float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);FoodData food = player.getFoodData();
                 float foodRatio = Mth.clamp(food.getFoodLevel() / 20f, 0f, 1f);
                 float satRatio  = Mth.clamp(food.getSaturationLevel() / 20f, 0f, 1f);
+                boolean hasHunger = mc.player.hasEffect(MobEffects.HUNGER);
                 int fillW = Math.round(BAR_WIDTH_HP * ratio);
 
                 // Position: where the vanilla hearts used to sit (left of center, above hotbar)
@@ -207,12 +241,14 @@ public class CustomHUD   {
                 int frame_x = 52;
                 int frame_y = 10;
 
+                int textColor = hasHunger ? 0xFF5E8C31 : hungerColor;
+
                 // Track (empty background)
                 guiGraphics.fill(x, y, x + BAR_WIDTH_HP, y + BAR_HEIGHT_HP, COL_BG);
                 guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_HP, healthColor);
 
                 guiGraphics.fill(hx, hy, hx + BAR_WIDTH_FL, hy + BAR_HEIGHT_FL, COL_BG);
-                guiGraphics.fill(hx, hy, hx + Math.round(BAR_WIDTH_FL * foodRatio), hy + BAR_HEIGHT_FL, hungerColor);
+                guiGraphics.fill(hx, hy, hx + Math.round(BAR_WIDTH_FL * foodRatio), hy + BAR_HEIGHT_FL, textColor);
                 guiGraphics.fill(hx, hy, hx + Math.round(BAR_WIDTH_FL * satRatio),  hy + BAR_HEIGHT_FL, 0xFFFFD700);
 
                 guiGraphics.blit(RenderPipelines.GUI_TEXTURED, frame, frame_x, frame_y,
@@ -262,16 +298,28 @@ public class CustomHUD   {
                                 Minecraft mc = Minecraft.getInstance();
                                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                                int rowX = 54, rowY = 54, iconSize = 32;
-                                int stride = iconSize + 8;
-                                for (int i = 0; i < STATUS_ROW.size(); i++) {
-                                    StatusEntry entry = STATUS_ROW.get(i);
+                                for (StatusEntry entry : STATUS_ROW) {
                                     int count = ClientDataStore.get(entry.obj());
-                                    if (!entry.visibleWhen().test(count)) continue;   // skip hidden entries entirely
-                                    drawStatusIcon(guiGraphics, mc, entry.icon(),
-                                            rowX + i * stride, rowY, iconSize, count);
+                                    boolean active = entry.visibleWhen().test(count);
+                                    LinkedHashSet<StatusEntry> bucket = entry.priority() ? priorityOrder : renderOrder;
+                                    if (active) bucket.add(entry);
+                                    else bucket.remove(entry);
                                 }
 
+                                int rowX = 54, rowY = 54, iconSize = 28;
+                                int stride = iconSize + 6;
+
+                                for (StatusEntry entry : priorityOrder) {
+                                    int count = ClientDataStore.get(entry.obj());
+                                    drawStatusIcon(guiGraphics, mc, entry.icon(), rowX, rowY, iconSize, count);
+                                    rowX += stride;
+                                }
+
+                                for (StatusEntry entry : renderOrder) {
+                                    int count = ClientDataStore.get(entry.obj());
+                                    drawStatusIcon(guiGraphics, mc, entry.icon(), rowX, rowY, iconSize, count);
+                                    rowX += stride;
+                                }
                             })
                     )
             );

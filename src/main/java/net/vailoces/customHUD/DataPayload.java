@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.HashMap;
 
 // Server -> Client packet carrying the player's current data score.
-// Sent per-player from PlayerTickEvent.Post so the client always has an up-to-date value without needing the "sanity" objective on a display slot.
+// Sent per-player from PlayerTickEvent.Post so the client always has an up-to-date value 
 public record DataPayload(Map<String, Integer> values) implements CustomPacketPayload {
 
     public static final CustomPacketPayload.Type<DataPayload> TYPE=
