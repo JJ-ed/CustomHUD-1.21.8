@@ -351,6 +351,23 @@ public class CustomHUD   {
                             })
                     )
             );
+            e.replaceLayer(VanillaGuiLayers.CONTEXTUAL_INFO_BAR, ((guiGraphics, deltaTracker) -> {
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (!mc.gameMode.canHurtPlayer()) return;
+            }));
+
+            e.replaceLayer(VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND, ((guiGraphics, deltaTracker) -> {
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (!mc.gameMode.canHurtPlayer()) return;
+            }));
+
+            e.replaceLayer(VanillaGuiLayers.EXPERIENCE_LEVEL, ((guiGraphics, deltaTracker) -> {
+                Minecraft mc = Minecraft.getInstance();
+                Player player = mc.player;
+                if (!mc.gameMode.canHurtPlayer()) return;
+            }));
 
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
