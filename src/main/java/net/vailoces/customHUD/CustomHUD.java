@@ -79,6 +79,9 @@ public class CustomHUD   {
         private static final int BAR_WIDTH_FL = 214;
         private static final int BAR_HEIGHT_FL = 6;
 
+        private static final int BAR_WIDTH_XP = 182;
+        private static final int BAR_HEIGHT_XP = 5;
+
         private static final Identifier sanityFrame = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame.png");
         private static final Identifier sanityFrameBg = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_frame_bg.png");
         private static final Identifier sanityOrb = Identifier.fromNamespaceAndPath("customhud", "textures/gui/sanity_orb.png");
@@ -112,6 +115,7 @@ public class CustomHUD   {
         private static int hungerColor = 0xFFFF7900;
         private static final int armorColor = 0xFFA8A8A8;
         private static final int armorToughnessColor = 0xFFA5C2C3;
+        private static final int xpColor = 0xFF49e372;
         private static final int sanityHighColor = 0xFF1073DB;
         private static final int sanityNeutralColor = 0xFF7A7A78;
         private static final int sanityLowColor  = 0xFFD43922;
@@ -355,18 +359,39 @@ public class CustomHUD   {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
                 if (!mc.gameMode.canHurtPlayer()) return;
-            }));
 
-            e.replaceLayer(VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND, ((guiGraphics, deltaTracker) -> {
-                Minecraft mc = Minecraft.getInstance();
-                Player player = mc.player;
-                if (!mc.gameMode.canHurtPlayer()) return;
+                float xpRatio = Mth.clamp(player.experienceProgress, 0f, 1f);
+
+                int x = (guiGraphics.guiWidth() - BAR_WIDTH_XP) / 2;
+                int y = guiGraphics.guiHeight() - 32;
+
+                int fillW = Math.round(BAR_WIDTH_XP * xpRatio);
+
+                guiGraphics.fill(x - 1, y, x, y + BAR_HEIGHT_XP + 1, xpColor);                                    // left
+                guiGraphics.fill(x + BAR_WIDTH_XP, y, x + BAR_WIDTH_XP + 1, y + BAR_HEIGHT_XP + 1, xpColor);      // right
+                guiGraphics.fill(x - 1, y + BAR_HEIGHT_XP, x + BAR_WIDTH_XP + 1, y + BAR_HEIGHT_XP + 2, xpColor); // bottom
+
+                guiGraphics.fill(x, y, x + fillW, y + BAR_HEIGHT_XP, xpColor);
             }));
 
             e.replaceLayer(VanillaGuiLayers.EXPERIENCE_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();
                 Player player = mc.player;
                 if (!mc.gameMode.canHurtPlayer()) return;
+
+                int xp = player.experienceLevel;
+
+                String label = String.valueOf(xp);
+
+                int textW = mc.font.width(label);
+                int textH = mc.font.lineHeight;
+                int x = (guiGraphics.guiWidth() - BAR_WIDTH_XP) / 2;
+                int y = guiGraphics.guiHeight() - 29;
+
+                int textX = x - textW;
+                int textY = y + (BAR_HEIGHT_XP - textH) / 2;
+                guiGraphics.text(mc.font, label, textX, textY, COL_TEXT, false);
+
             }));
 
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
