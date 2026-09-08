@@ -6,7 +6,6 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -38,8 +37,6 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import java.util.*;
 import java.util.function.IntPredicate;
-import java.util.function.IntSupplier;
-import java.util.stream.Stream;
 
 
 @Mod(CustomHUD.MODID)
@@ -225,7 +222,7 @@ public class CustomHUD   {
 
                 float health    = player.getHealth();
                 float absorption = player.getAbsorptionAmount();
-                float trailHP  = dmgTrail.update(health, deltaTracker);
+                float trailHP  = HpTrail.update(health, deltaTracker);
                 float maxHealth = Math.max((float) player.getAttributeValue(Attributes.MAX_HEALTH), health);
 
                 float ratio = maxHealth <= 0 ? 0f : Mth.clamp(health / maxHealth, 0f, 1f);FoodData food = player.getFoodData();
@@ -360,12 +357,18 @@ public class CustomHUD   {
                 Player player = mc.player;
                 if (!mc.gameMode.canHurtPlayer()) return;
 
-                float xpRatio = Mth.clamp(player.experienceProgress, 0f, 1f);
+                float xpProgress = Mth.clamp(player.experienceProgress, 0f, 1f);
 
                 int x = (guiGraphics.guiWidth() - BAR_WIDTH_XP) / 2;
                 int y = guiGraphics.guiHeight() - 32;
 
-                int fillW = Math.round(BAR_WIDTH_XP * xpRatio);
+                float trail = XpTrail.update(
+                        player.experienceLevel,
+                        player.experienceProgress,
+                        deltaTracker
+                );
+
+                int fillW = Math.round(BAR_WIDTH_XP * trail);
 
                 guiGraphics.fill(x - 1, y, x, y + BAR_HEIGHT_XP + 1, xpColor);                                    // left
                 guiGraphics.fill(x + BAR_WIDTH_XP, y, x + BAR_WIDTH_XP + 1, y + BAR_HEIGHT_XP + 1, xpColor);      // right
@@ -388,11 +391,12 @@ public class CustomHUD   {
                 int x = (guiGraphics.guiWidth() - BAR_WIDTH_XP) / 2;
                 int y = guiGraphics.guiHeight() - 29;
 
-                int textX = x - textW;
+                int textX = x - 3 - textW;
                 int textY = y + (BAR_HEIGHT_XP - textH) / 2;
                 guiGraphics.text(mc.font, label, textX, textY, COL_TEXT, false);
-
             }));
+
+            e.replaceLayer(VanillaGuiLayers.CONTEXTUAL_INFO_BAR_BACKGROUND, (((guiGraphics, deltaTracker) -> {})));
 
             e.replaceLayer(VanillaGuiLayers.ARMOR_LEVEL, ((guiGraphics, deltaTracker) -> {
                 Minecraft mc = Minecraft.getInstance();

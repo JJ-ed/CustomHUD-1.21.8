@@ -1,7 +1,7 @@
 package net.vailoces.customHUD;
 import net.minecraft.client.DeltaTracker;
 
-public final class dmgTrail {
+public final class HpTrail {
     private static final float HOLD_TICKS  = 20f;   // 0.5s
     private static final float DRAIN_PER_T = 1f;  // ~2 hearts/sec
 
@@ -9,7 +9,7 @@ public final class dmgTrail {
     private static float trailHp   = -1f;
     private static float prevHp    = -1f;
     private static float holdTimer = 0f;
-    private dmgTrail() {}
+    private HpTrail() {}
 
     public static float update(float currentHp, DeltaTracker deltaTracker) {
         float dt = Math.min(4f, deltaTracker.getGameTimeDeltaTicks());
